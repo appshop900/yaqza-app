@@ -1,0 +1,70 @@
+# موقع حركة اليقظة الوطنية — للتشغيل من مدير الحاويات في هوستنجر، اسم المشروع: yaqza
+# مستقل تماماً: منفذه 8140 وحده، وشبكته ومجلداته خاصة به، ولا يمس أي مشروع آخر على الخادم.
+# التحديث: رفع الملفين معاً إلى المستودع ثم زر التحديث. لا كلمات مرور في هذا الملف ولا في الحزمة.
+services:
+  yaqza-app:
+    image: node:22-alpine
+    container_name: yaqza-app
+    restart: unless-stopped
+    init: true
+    ports:
+    - 8140:8140
+    networks:
+    - yaqza_net
+    labels:
+      com.centurylinklabs.watchtower.enable: 'false'
+      project: yaqza
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 512m
+    environment:
+      CODE_URL: https://raw.githubusercontent.com/abtkare/yaqza-app/main/yaqza-app.zip
+      CODE_REV: '0.7.0'
+      CODE_SHA256: '571e8b7dd37904d94f59d39522d5abf33fdd4a21b219681bc63f721a5b1e2ac1'
+      # الوضع التجريبي: شريط تنبيه، ومنع محركات البحث، ووسم الطلبات بأنها تجريبية. يصير '0' بعد ربط النطاق والاتصال المشفّر.
+      TRIAL: '1'
+      # بصمة رمز الإعداد لإنشاء حساب المدير أول مرة. الرمز نفسه عند صاحب المشروع فقط.
+      SETUP_CODE_SHA256: '950e86c840e84c4b216a335bb1e1de2dea26f2086530918746e213e7afd82f8a'
+      PORT: '8140'
+      DATA_DIR: /srv/data
+      BACKUP_DIR: /backups
+      TZ: Asia/Baghdad
+      NODE_NO_WARNINGS: '1'
+    volumes:
+    - yaqza_data:/srv
+    - yaqza_backups:/backups
+    command:
+    - sh
+    - -c
+    - |
+      n=0
+      while [ "$$(cat /srv/app/.sha 2>/dev/null)" != "$$CODE_SHA256" ] && [ $$n -lt 12 ]; do
+        n=$$((n+1))
+        if wget -q -T 60 -O /tmp/a.zip "$$CODE_URL?t=$$(date +%s)" && [ "$$(sha256sum /tmp/a.zip | cut -d' ' -f1)" = "$$CODE_SHA256" ] && rm -rf /srv/new && mkdir -p /srv/new && unzip -q /tmp/a.zip -d /srv/new && [ -f /srv/new/server.js ]; then
+          echo "$$CODE_SHA256" > /srv/new/.sha; rm -rf /srv/app.old; [ -d /srv/app ] && mv /srv/app /srv/app.old; mv /srv/new /srv/app; echo "code: installed $$CODE_REV"
+        else
+          echo "code: zip not ready or does not match this compose file (try $$n)"; [ -f /srv/app/server.js ] && [ $$n -ge 3 ] && break; sleep 30
+        fi
+      done
+      [ -f /srv/app/server.js ] || exit 1
+      mkdir -p /srv/data && chown -R node:node /srv/data /backups && chmod 700 /srv/data /backups
+      exec su node -s /bin/sh -c 'exec node /srv/app/server.js'
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -q -O /dev/null http://127.0.0.1:8140/healthz || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 420s
+networks:
+  yaqza_net:
+    name: yaqza_net
+volumes:
+  yaqza_data:
+    name: yaqza_data
+  yaqza_backups:
+    name: yaqza_backups

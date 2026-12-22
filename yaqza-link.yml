@@ -1,0 +1,24 @@
+# رابط مشفّر مؤقت لتجربة موقع حركة اليقظة الوطنية. اسم المشروع في مدير الحاويات: yaqza-link
+# مشروع منفصل: لا يفتح أي منفذ على الخادم، ولا يصل إلا إلى حاوية yaqza-app، ولا يمس أي مشروع آخر.
+# للتجربة فقط. يُحذف هذا المشروع بعد ربط النطاق، ولا يتأثر الموقع ولا بياناته بحذفه.
+services:
+  yaqza-link:
+    image: cloudflare/cloudflared:latest
+    container_name: yaqza-link
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --protocol http2 --metrics 0.0.0.0:2000 --url http://yaqza-app:8140
+    networks:
+    - yaqza_net
+    labels:
+      com.centurylinklabs.watchtower.enable: 'false'
+      project: yaqza
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    mem_limit: 128m
+networks:
+  yaqza_net:
+    external: true
+    name: yaqza_net

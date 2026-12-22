@@ -1,6 +1,7 @@
 # موقع حركة اليقظة الوطنية — للتشغيل من مدير الحاويات في هوستنجر، اسم المشروع: yaqza
 # مستقل تماماً: منفذه 8140 وحده، وشبكته ومجلداته خاصة به، ولا يمس أي مشروع آخر على الخادم.
-# التحديث: رفع الملفين معاً إلى المستودع ثم زر التحديث. لا كلمات مرور في هذا الملف ولا في الحزمة.
+# هذا الملف ثابت لا يتغير مع التحديثات. التحديث: رفع yaqza-app.zip وyaqza-app.zip.sha256 معاً، ثم إعادة تشغيل الحاوية.
+# لا كلمات مرور في هذا الملف ولا في الحزمة.
 services:
   yaqza-app:
     image: node:22-alpine
@@ -22,8 +23,6 @@ services:
     mem_limit: 512m
     environment:
       CODE_URL: https://raw.githubusercontent.com/appshop900/yaqza-app/main/yaqza-app.zip
-      CODE_REV: '0.7.0'
-      CODE_SHA256: '571e8b7dd37904d94f59d39522d5abf33fdd4a21b219681bc63f721a5b1e2ac1'
       # الوضع التجريبي: شريط تنبيه، ومنع محركات البحث، ووسم الطلبات بأنها تجريبية. يصير '0' بعد ربط النطاق والاتصال المشفّر.
       TRIAL: '1'
       # بصمة رمز الإعداد لإنشاء حساب المدير أول مرة. الرمز نفسه عند صاحب المشروع فقط.
@@ -40,14 +39,19 @@ services:
     - sh
     - -c
     - |
+      inst() { cat /srv/app/.sha 2>/dev/null; }
       n=0
-      while [ "$$(cat /srv/app/.sha 2>/dev/null)" != "$$CODE_SHA256" ] && [ $$n -lt 12 ]; do
+      while [ $$n -lt 12 ]; do
         n=$$((n+1))
-        if wget -q -T 60 -O /tmp/a.zip "$$CODE_URL?t=$$(date +%s)" && [ "$$(sha256sum /tmp/a.zip | cut -d' ' -f1)" = "$$CODE_SHA256" ] && rm -rf /srv/new && mkdir -p /srv/new && unzip -q /tmp/a.zip -d /srv/new && [ -f /srv/new/server.js ]; then
-          echo "$$CODE_SHA256" > /srv/new/.sha; rm -rf /srv/app.old; [ -d /srv/app ] && mv /srv/app /srv/app.old; mv /srv/new /srv/app; echo "code: installed $$CODE_REV"
-        else
-          echo "code: zip not ready or does not match this compose file (try $$n)"; [ -f /srv/app/server.js ] && [ $$n -ge 3 ] && break; sleep 30
+        want=$$(wget -q -T 30 -O - "$$CODE_URL.sha256?t=$$(date +%s)" | cut -c1-64)
+        if [ $${#want} -ne 64 ]; then
+          echo "code: cannot read version file (try $$n)"; [ -f /srv/app/server.js ] && break; sleep 30; continue
         fi
+        [ "$$want" = "$$(inst)" ] && { echo "code: up to date"; break; }
+        if wget -q -T 90 -O /tmp/a.zip "$$CODE_URL?t=$$(date +%s)" && [ "$$(sha256sum /tmp/a.zip | cut -d' ' -f1)" = "$$want" ] && rm -rf /srv/new && mkdir -p /srv/new && unzip -q /tmp/a.zip -d /srv/new && [ -f /srv/new/server.js ]; then
+          echo "$$want" > /srv/new/.sha; rm -rf /srv/app.old; [ -d /srv/app ] && mv /srv/app /srv/app.old; mv /srv/new /srv/app; echo "code: installed new version"; break
+        fi
+        echo "code: zip and version file do not match yet, upload both files (try $$n)"; sleep 30
       done
       [ -f /srv/app/server.js ] || exit 1
       mkdir -p /srv/data && chown -R node:node /srv/data /backups && chmod 700 /srv/data /backups

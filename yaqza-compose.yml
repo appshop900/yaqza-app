@@ -21,7 +21,7 @@ services:
         max-file: '3'
     mem_limit: 512m
     environment:
-      CODE_URL: https://raw.githubusercontent.com/abtkare/yaqza-app/main/yaqza-app.zip
+      CODE_URL: https://raw.githubusercontent.com/appshop900/yaqza-app/main/yaqza-app.zip
       CODE_REV: '0.7.0'
       CODE_SHA256: '571e8b7dd37904d94f59d39522d5abf33fdd4a21b219681bc63f721a5b1e2ac1'
       # الوضع التجريبي: شريط تنبيه، ومنع محركات البحث، ووسم الطلبات بأنها تجريبية. يصير '0' بعد ربط النطاق والاتصال المشفّر.
